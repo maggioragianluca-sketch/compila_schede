@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1a237e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Compila Schede</title>
+<script src="vendor/jszip.min.js"></script>
+<style>
+  :root {
+    --blue: #1a237e;
+    --blue-dark: #12185c;
+    --red: #c0392b;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --border: #dbe2ea;
+    --text: #0f172a;
+    --text-dim: #64748b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1520;
+      --card: #1a2233;
+      --border: #2b3648;
+      --text: #e6edf5;
+      --text-dim: #94a3b8;
+    }
+    input[type=date] { color-scheme: dark; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { height: 100%; }
+  body {
+    margin: 0;
+    min-height: 100%;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    overscroll-behavior-y: contain;
+  }
+  #app { max-width: 560px; margin: 0 auto; padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+
+  header.topbar {
+    background: var(--blue);
+    color: #fff;
+    padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    min-height: 54px;
+  }
+  header.topbar .back {
+    cursor: pointer;
+    font-size: 22px;
+    padding: 6px 12px;
+    margin-left: -8px;
+    border-radius: 8px;
+    user-select: none;
+  }
+  header.topbar .back:active { background: rgba(255,255,255,.2); }
+  header.topbar h1 { font-size: 17px; margin: 0; font-weight: 700; flex: 1; }
+  header.topbar .sub { font-size: 11px; opacity: .85; margin-top: 1px; }
+
+  main { padding: 14px 12px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .card h2 { font-size: 12px; letter-spacing: .05em; color: var(--text-dim);
+             text-transform: uppercase; margin: 0 0 10px; }
+  .row { margin-bottom: 12px; }
+  label { display:block; font-size: 12px; color: var(--text-dim); margin-bottom: 5px; font-weight: 600; }
+  input[type=text], input[type=number], input[type=date], select, textarea, input[list] {
+    width: 100%;
+    padding: 12px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 16px;   /* >=16px: evita lo zoom automatico su iOS */
+    font-family: inherit;
+  }
+  textarea { resize: vertical; min-height: 70px; }
+  .hint { font-size: 12px; color: var(--text-dim); margin-top: 5px; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: none;
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    color: #fff;
+    background: var(--blue);
+    touch-action: manipulation;
+  }
+  .btn:active { filter: brightness(.92); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.block { width: 100%; margin-bottom: 10px; }
+  .btn.red { background: var(--red); }
+  .btn.green { background: var(--green); }
+  .btn.amber { background: var(--amber); color: #1a1a1a; }
+  .btn.outline { background: transparent; color: var(--blue); border: 1.5px solid var(--blue); }
+  @media (prefers-color-scheme: dark) {
+    .btn.outline { color: #93a4ff; border-color: #93a4ff; }
+  }
+  .btn.small { padding: 9px 12px; font-size: 13px; border-radius: 8px; }
+
+  .combo { position: relative; }
+  .combo-dropdown {
+    position: absolute; left: 0; right: 0; top: calc(100% + 4px);
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    max-height: 46vh; overflow-y: auto; z-index: 20;
+    box-shadow: 0 10px 28px rgba(0,0,0,.25);
+  }
+  .combo-option { padding: 11px 12px; cursor: pointer; border-bottom: 1px solid var(--border); }
+  .combo-option:last-child { border-bottom: none; }
+  .combo-option:hover, .combo-option.hi { background: var(--bg); }
+  .combo-option .n { font-weight: 700; font-size: 15px; }
+  .combo-option .d { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+  .combo-empty { padding: 12px; font-size: 14px; color: var(--text-dim); }
+
+  .seg { display: flex; gap: 8px; flex-wrap: wrap; }
+  .seg button {
+    flex: 1;
+    min-width: 100px;
+    padding: 12px 10px;
+    border-radius: 9px;
+    border: 1.5px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .seg button.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .seg button.active.red-active { background: var(--red); border-color: var(--red); }
+  .seg button.active.green-active { background: var(--green); border-color: var(--green); }
+
+  .ctrl-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 10px;
+    background: var(--bg);
+  }
+  .ctrl-top { display:flex; justify-content: space-between; align-items:center; margin-bottom:8px; }
+  .ctrl-top .idx { font-weight: 700; color: var(--text-dim); font-size: 12px; }
+  .icon-btn {
+    border: none; background: transparent; cursor: pointer; font-size: 18px;
+    color: var(--red); padding: 4px 10px; border-radius: 8px;
+    touch-action: manipulation;
+  }
+  .icon-btn:active { background: rgba(192,57,43,.15); }
+
+  .thumbs { display:flex; gap:8px; flex-wrap: wrap; margin: 8px 0; }
+  .thumb { position: relative; width: 72px; height: 72px; border-radius: 8px; overflow: hidden;
+           border: 1px solid var(--border); }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display:block; }
+  .thumb .x {
+    position:absolute; top:0; right:0; background: rgba(192,57,43,.92); color:#fff;
+    width: 24px; height: 24px; line-height:24px; text-align:center; font-size:14px; cursor:pointer;
+    border-radius: 0 0 0 8px;
+  }
+
+  .draft-item {
+    border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
+    margin-bottom: 10px; background: var(--card);
+  }
+  .draft-item .t1 { font-weight: 700; font-size: 16px; }
+  .draft-item .t2 { font-size: 12px; color: var(--text-dim); margin: 4px 0 10px; line-height: 1.5; }
+  .draft-item .actions { display:flex; gap: 8px; flex-wrap: wrap; }
+
+  .empty { text-align:center; color: var(--text-dim); padding: 34px 10px; font-size: 15px; }
+
+  .pill { display:inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .pill.ok { background: rgba(34,197,94,.15); color: #16a34a; }
+  .pill.neg { background: rgba(220,38,38,.15); color: #dc2626; }
+
+  .banner {
+    background: rgba(192,57,43,.08); border: 1px solid rgba(192,57,43,.4);
+    color: var(--red); padding: 12px 14px; border-radius: 10px;
+    font-size: 13px; line-height: 1.5; margin-bottom: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    .banner { color: #f0938a; }
+  }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    background: #111827; color: #fff; padding: 12px 20px; border-radius: 999px;
+    font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .25s;
+    z-index: 100; max-width: 90vw; text-align:center;
+  }
+  .toast.show { opacity: 1; }
+
+  .count-badge {
+    font-size: 12px; font-weight: 700;
+    color: var(--text-dim);
+  }
+  .btn .count-badge {
+    background: rgba(255,255,255,.25); color: inherit;
+    border-radius: 999px; padding: 1px 9px; margin-left: 4px;
+  }
+  .btn.amber .count-badge { background: rgba(0,0,0,.12); }
+
+  .footer-note {
+    text-align: center; font-size: 11px; color: var(--text-dim); margin-top: 18px;
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+
+<script src="db.js?v=2"></script>
+<script src="app.js?v=2"></script>
+</body>
+</html>
